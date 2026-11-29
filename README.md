@@ -5,9 +5,11 @@ Stay on Target is a simple Android productivity app for keeping daily tasks, goa
 ## Features
 
 - **Today:** add tasks and mark them complete.
-- **Goals:** add goals and track progress from 0% to 100%.
-- **Dates:** save important dates.
+- **Tasks:** set a due date and time, add multiple alerts, and repeat reminders daily or weekly.
+- **Goals:** track progress from 0% to 100% and schedule daily or weekday reminders.
+- **Dates:** save important dates and set multiple alerts for 10 days, 2 days, 1 day, or the date itself. Dates can repeat yearly.
 - **Notes:** write and edit notes.
+- Goal reminders include one online motivational quote per day when available, with an offline fallback.
 - Data is stored locally on the device using Room. There is no account or cloud sync.
 
 ## Requirements
@@ -17,6 +19,7 @@ Stay on Target is a simple Android productivity app for keeping daily tasks, goa
 - JDK 17
 
 The app supports Android 8.0 (API 26) and later.
+Allow notifications when prompted. On Android 12 and later, grant **Alarms & reminders** access if you want reminders delivered as close as possible to their scheduled times; without it, Android may delay them.
 
 ## Build and test
 

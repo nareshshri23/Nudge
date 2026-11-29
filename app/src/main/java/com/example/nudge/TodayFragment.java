@@ -16,14 +16,19 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.nudge.data.AppDatabase;
+import com.example.nudge.data.ReminderEntity;
 import com.example.nudge.data.TaskEntity;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executors;
 
 public class TodayFragment extends Fragment {
     private final TaskAdapter adapter = new TaskAdapter();
+    private final SimpleDateFormat dueDateFormat =
+            new SimpleDateFormat("EEE, MMM d · h:mm a", Locale.getDefault());
 
     @Nullable
     @Override
@@ -61,12 +66,21 @@ public class TodayFragment extends Fragment {
                 .setPositiveButton(existing == null ? "Add" : "Save", (dialog, which) -> {
                     String title = input.getText().toString().trim();
                     if (title.isEmpty()) return;
+                    android.content.Context context = requireContext().getApplicationContext();
+                    androidx.fragment.app.FragmentActivity activity = getActivity();
                     Executors.newSingleThreadExecutor().execute(() -> {
                         if (existing == null) {
-                            AppDatabase.getInstance(requireContext()).appDao().insertTask(new TaskEntity(title));
+                            AppDatabase database = AppDatabase.getInstance(context);
+                            long taskId = database.appDao().insertTask(new TaskEntity(title));
+                            TaskEntity task = database.appDao().getTask(taskId);
+                            if (activity != null) {
+                                activity.runOnUiThread(() -> {
+                                    if (isAdded()) ReminderEditor.offerTaskReminder(this, task);
+                                });
+                            }
                         } else {
                             existing.title = title;
-                            AppDatabase.getInstance(requireContext()).appDao().updateTask(existing);
+                            AppDatabase.getInstance(context).appDao().updateTask(existing);
                         }
                     });
                 })
@@ -76,10 +90,25 @@ public class TodayFragment extends Fragment {
 
     private void showOptions(TaskEntity task) {
         new AlertDialog.Builder(requireContext())
-                .setItems(new CharSequence[]{"Edit", "Delete"}, (dialog, which) -> {
-                    if (which == 0) showTaskDialog(task);
-                    else Executors.newSingleThreadExecutor().execute(() ->
-                            AppDatabase.getInstance(requireContext()).appDao().deleteTask(task));
+                .setItems(new CharSequence[]{"Edit", getString(R.string.reminders_menu), "Delete"},
+                        (dialog, which) -> {
+                    if (which == 0) {
+                        showTaskDialog(task);
+                    } else if (which == 1) {
+                        ReminderEditor.showTaskReminderDialog(this, task);
+                    } else {
+                        android.content.Context context = requireContext().getApplicationContext();
+                        Executors.newSingleThreadExecutor().execute(() -> {
+                            AppDatabase database = AppDatabase.getInstance(context);
+                            List<ReminderEntity> reminders = database.appDao()
+                                    .getRemindersForItem(ReminderEntity.TASK, task.id);
+                            for (ReminderEntity reminder : reminders) {
+                                ReminderScheduler.cancel(context, reminder.id);
+                            }
+                            database.appDao().deleteRemindersForItem(ReminderEntity.TASK, task.id);
+                            database.appDao().deleteTask(task);
+                        });
+                    }
                 })
                 .show();
     }
@@ -102,7 +131,11 @@ public class TodayFragment extends Fragment {
         public void onBindViewHolder(@NonNull Holder holder, int position) {
             TaskEntity task = items.get(position);
             holder.title.setText(task.title);
-            holder.subtitle.setText(task.completed ? "Completed" : "Not completed");
+            String subtitle = task.completed ? "Completed" : "Not completed";
+            if (task.dueAtMillis > 0) {
+                subtitle += " · Due " + dueDateFormat.format(task.dueAtMillis);
+            }
+            holder.subtitle.setText(subtitle);
             holder.check.setVisibility(View.VISIBLE);
             holder.check.setOnCheckedChangeListener(null);
             holder.check.setChecked(task.completed);

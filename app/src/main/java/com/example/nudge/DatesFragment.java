@@ -6,6 +6,8 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -17,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.nudge.data.AppDatabase;
 import com.example.nudge.data.DateEntity;
+import com.example.nudge.data.ReminderEntity;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -56,19 +59,30 @@ public class DatesFragment extends Fragment {
     }
 
     private void showDateDialog(@Nullable DateEntity existing) {
+        android.content.Context context = requireContext();
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int padding = (int) (16 * getResources().getDisplayMetrics().density);
+        content.setPadding(padding, padding / 2, padding, 0);
         EditText name = new EditText(requireContext());
         name.setHint("Name");
         if (existing != null) name.setText(existing.title);
+        content.addView(name);
+        CheckBox annual = new CheckBox(context);
+        annual.setText(R.string.repeat_annually);
+        annual.setChecked(existing != null && existing.annual);
+        content.addView(annual);
 
         Calendar calendar = Calendar.getInstance();
         if (existing != null) calendar.setTimeInMillis(existing.dateMillis);
 
         new AlertDialog.Builder(requireContext())
                 .setTitle(existing == null ? "Add date" : "Edit date")
-                .setView(name)
+                .setView(content)
                 .setPositiveButton("Choose date", (dialog, which) -> {
                     String title = name.getText().toString().trim();
                     if (title.isEmpty()) return;
+                    boolean repeatsAnnually = annual.isChecked();
                     DatePickerDialog datePicker = new DatePickerDialog(
                             requireContext(),
                             (picker, year, month, day) -> {
@@ -77,12 +91,23 @@ public class DatesFragment extends Fragment {
                                 chosen.set(Calendar.MILLISECOND, 0);
                                 Executors.newSingleThreadExecutor().execute(() -> {
                                     if (existing == null) {
-                                        AppDatabase.getInstance(requireContext()).appDao()
-                                                .insertDate(new DateEntity(title, chosen.getTimeInMillis()));
+                                        AppDatabase database = AppDatabase.getInstance(context);
+                                        DateEntity newDate = new DateEntity(title, chosen.getTimeInMillis());
+                                        newDate.annual = repeatsAnnually;
+                                        long dateId = database.appDao().insertDate(newDate);
+                                        DateEntity saved = database.appDao().getDate(dateId);
+                                        androidx.fragment.app.FragmentActivity activity = getActivity();
+                                        if (activity != null) {
+                                            activity.runOnUiThread(() -> {
+                                                if (isAdded()) ReminderEditor.offerDateReminder(this, saved);
+                                            });
+                                        }
                                     } else {
                                         existing.title = title;
                                         existing.dateMillis = chosen.getTimeInMillis();
-                                        AppDatabase.getInstance(requireContext()).appDao().updateDate(existing);
+                                        existing.annual = repeatsAnnually;
+                                        AppDatabase.getInstance(context).appDao().updateDate(existing);
+                                        ReminderEditor.refreshDateReminders(context, existing);
                                     }
                                 });
                             },
@@ -97,10 +122,25 @@ public class DatesFragment extends Fragment {
 
     private void showOptions(DateEntity date) {
         new AlertDialog.Builder(requireContext())
-                .setItems(new CharSequence[]{"Edit", "Delete"}, (dialog, which) -> {
-                    if (which == 0) showDateDialog(date);
-                    else Executors.newSingleThreadExecutor().execute(() ->
-                            AppDatabase.getInstance(requireContext()).appDao().deleteDate(date));
+                .setItems(new CharSequence[]{"Edit", getString(R.string.reminders_menu), "Delete"},
+                        (dialog, which) -> {
+                    if (which == 0) {
+                        showDateDialog(date);
+                    } else if (which == 1) {
+                        ReminderEditor.showDateReminderDialog(this, date);
+                    } else {
+                        android.content.Context context = requireContext().getApplicationContext();
+                        Executors.newSingleThreadExecutor().execute(() -> {
+                            AppDatabase database = AppDatabase.getInstance(context);
+                            List<ReminderEntity> reminders = database.appDao()
+                                    .getRemindersForItem(ReminderEntity.DATE, date.id);
+                            for (ReminderEntity reminder : reminders) {
+                                ReminderScheduler.cancel(context, reminder.id);
+                            }
+                            database.appDao().deleteRemindersForItem(ReminderEntity.DATE, date.id);
+                            database.appDao().deleteDate(date);
+                        });
+                    }
                 })
                 .show();
     }

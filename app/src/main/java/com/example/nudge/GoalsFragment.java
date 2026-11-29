@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.nudge.data.AppDatabase;
 import com.example.nudge.data.GoalEntity;
+import com.example.nudge.data.ReminderEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -74,15 +75,24 @@ public class GoalsFragment extends Fragment {
                     String name = title.getText().toString().trim();
                     if (name.isEmpty()) return;
                     int goalProgress = progress.getProgress();
+                    android.content.Context context = requireContext().getApplicationContext();
+                    androidx.fragment.app.FragmentActivity activity = getActivity();
                     Executors.newSingleThreadExecutor().execute(() -> {
                         if (existing == null) {
+                            AppDatabase database = AppDatabase.getInstance(context);
                             GoalEntity goal = new GoalEntity(name);
                             goal.progress = goalProgress;
-                            AppDatabase.getInstance(requireContext()).appDao().insertGoal(goal);
+                            long goalId = database.appDao().insertGoal(goal);
+                            GoalEntity saved = database.appDao().getGoal(goalId);
+                            if (activity != null) {
+                                activity.runOnUiThread(() -> {
+                                    if (isAdded()) ReminderEditor.offerGoalReminder(this, saved);
+                                });
+                            }
                         } else {
                             existing.title = name;
                             existing.progress = goalProgress;
-                            AppDatabase.getInstance(requireContext()).appDao().updateGoal(existing);
+                            AppDatabase.getInstance(context).appDao().updateGoal(existing);
                         }
                     });
                 })
@@ -92,10 +102,25 @@ public class GoalsFragment extends Fragment {
 
     private void showOptions(GoalEntity goal) {
         new AlertDialog.Builder(requireContext())
-                .setItems(new CharSequence[]{"Edit", "Delete"}, (dialog, which) -> {
-                    if (which == 0) showGoalDialog(goal);
-                    else Executors.newSingleThreadExecutor().execute(() ->
-                            AppDatabase.getInstance(requireContext()).appDao().deleteGoal(goal));
+                .setItems(new CharSequence[]{"Edit", getString(R.string.reminders_menu), "Delete"},
+                        (dialog, which) -> {
+                    if (which == 0) {
+                        showGoalDialog(goal);
+                    } else if (which == 1) {
+                        ReminderEditor.showGoalReminderDialog(this, goal);
+                    } else {
+                        android.content.Context context = requireContext().getApplicationContext();
+                        Executors.newSingleThreadExecutor().execute(() -> {
+                            AppDatabase database = AppDatabase.getInstance(context);
+                            List<ReminderEntity> reminders = database.appDao()
+                                    .getRemindersForItem(ReminderEntity.GOAL, goal.id);
+                            for (ReminderEntity reminder : reminders) {
+                                ReminderScheduler.cancel(context, reminder.id);
+                            }
+                            database.appDao().deleteRemindersForItem(ReminderEntity.GOAL, goal.id);
+                            database.appDao().deleteGoal(goal);
+                        });
+                    }
                 })
                 .show();
     }
