@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#EEF1F6</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text_primary">#1B2233</color>
+    <color name="text_muted">#5B6477</color>
+    <color name="border">#D5DAE6</color>
+    <color name="primary">#3B4FD8</color>
+    <color name="risk">#C2412D</color>
+    <color name="risk_container">#FBEAE6</color>
+    <color name="gain">#1F7A55</color>
+    <color name="gain_container">#E3F4EC</color>
+</resources>

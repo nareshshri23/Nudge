@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main_navigation"
+    app:startDestination="@id/today">
+
+    <fragment
+        android:id="@+id/today"
+        android:name="com.example.nudge.TodayFragment"
+        android:label="@string/tab_today" />
+
+    <fragment
+        android:id="@+id/goals"
+        android:name="com.example.nudge.GoalsFragment"
+        android:label="@string/tab_goals" />
+
+    <fragment
+        android:id="@+id/dates"
+        android:name="com.example.nudge.DatesFragment"
+        android:label="@string/tab_dates" />
+
+    <fragment
+        android:id="@+id/notes"
+        android:name="com.example.nudge.NotesFragment"
+        android:label="@string/tab_notes" />
+</navigation>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/today"
+        android:icon="@drawable/ic_today"
+        android:title="@string/tab_today" />
+    <item
+        android:id="@+id/goals"
+        android:icon="@drawable/ic_goals"
+        android:title="@string/tab_goals" />
+    <item
+        android:id="@+id/dates"
+        android:icon="@drawable/ic_dates"
+        android:title="@string/tab_dates" />
+    <item
+        android:id="@+id/notes"
+        android:icon="@drawable/ic_notes"
+        android:title="@string/tab_notes" />
+</menu>

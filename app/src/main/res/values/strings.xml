@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Stay on Target</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_goals">Goals</string>
+    <string name="tab_dates">Dates</string>
+    <string name="tab_notes">Notes</string>
+    <string name="placeholder_message">This screen is ready for the next implementation phase.</string>
+    <string name="add_item">Add item</string>
+    <string name="empty_today">No tasks for today. Add one to get started.</string>
+    <string name="empty_goals">No goals yet. Add a goal and track your progress.</string>
+    <string name="empty_dates">No important dates yet. Add one to remember it.</string>
+    <string name="empty_notes">No notes yet. Capture a thought now.</string>
+    <string name="delete_item">Delete</string>
+    <string name="edit_item">Edit</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+</resources>
