@@ -142,7 +142,8 @@ public class ReminderReceiver extends BroadcastReceiver {
                 : context.getString(R.string.reminder_title, itemTitle);
         NotificationCompat.Builder notification = new NotificationCompat.Builder(
                 context, ReminderScheduler.CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_today)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(context.getColor(R.color.primary))
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))

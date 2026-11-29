@@ -6,15 +6,16 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.example.nudge.data.AppDatabase;
 import com.example.nudge.data.ReminderEntity;
 import com.example.nudge.data.TaskEntity;
@@ -23,7 +24,6 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Executors;
 
 public class TodayFragment extends Fragment {
     private final TaskAdapter adapter = new TaskAdapter();
@@ -56,21 +56,24 @@ public class TodayFragment extends Fragment {
     }
 
     private void showTaskDialog(@Nullable TaskEntity existing) {
-        EditText input = new EditText(requireContext());
-        input.setHint("Task");
+        android.content.Context context = requireContext();
+        LinearLayout content = EntryDialog.createContent(
+                context, "TASK", "A small, clear step makes it easier to begin.");
+        EditText input = EntryDialog.addInput(content, context, "What do you need to do?");
+        input.setSingleLine(true);
         if (existing != null) input.setText(existing.title);
 
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(context)
                 .setTitle(existing == null ? "Add task" : "Edit task")
-                .setView(input)
+                .setView(content)
                 .setPositiveButton(existing == null ? "Add" : "Save", (dialog, which) -> {
                     String title = input.getText().toString().trim();
                     if (title.isEmpty()) return;
-                    android.content.Context context = requireContext().getApplicationContext();
+                    android.content.Context appContext = requireContext().getApplicationContext();
                     androidx.fragment.app.FragmentActivity activity = getActivity();
-                    Executors.newSingleThreadExecutor().execute(() -> {
+                    AppExecutors.executeDatabaseTask(() -> {
                         if (existing == null) {
-                            AppDatabase database = AppDatabase.getInstance(context);
+                            AppDatabase database = AppDatabase.getInstance(appContext);
                             long taskId = database.appDao().insertTask(new TaskEntity(title));
                             TaskEntity task = database.appDao().getTask(taskId);
                             if (activity != null) {
@@ -80,7 +83,7 @@ public class TodayFragment extends Fragment {
                             }
                         } else {
                             existing.title = title;
-                            AppDatabase.getInstance(context).appDao().updateTask(existing);
+                            AppDatabase.getInstance(appContext).appDao().updateTask(existing);
                         }
                     });
                 })
@@ -89,7 +92,7 @@ public class TodayFragment extends Fragment {
     }
 
     private void showOptions(TaskEntity task) {
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setItems(new CharSequence[]{"Edit", getString(R.string.reminders_menu), "Delete"},
                         (dialog, which) -> {
                     if (which == 0) {
@@ -98,7 +101,7 @@ public class TodayFragment extends Fragment {
                         ReminderEditor.showTaskReminderDialog(this, task);
                     } else {
                         android.content.Context context = requireContext().getApplicationContext();
-                        Executors.newSingleThreadExecutor().execute(() -> {
+                        AppExecutors.executeDatabaseTask(() -> {
                             AppDatabase database = AppDatabase.getInstance(context);
                             List<ReminderEntity> reminders = database.appDao()
                                     .getRemindersForItem(ReminderEntity.TASK, task.id);
@@ -141,7 +144,7 @@ public class TodayFragment extends Fragment {
             holder.check.setChecked(task.completed);
             holder.check.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 task.completed = isChecked;
-                Executors.newSingleThreadExecutor().execute(() ->
+                AppExecutors.executeDatabaseTask(() ->
                         AppDatabase.getInstance(requireContext()).appDao().updateTask(task));
             });
             holder.itemView.setOnLongClickListener(v -> {

@@ -58,6 +58,6 @@ final class MotivationQuoteProvider {
         }
 
         int index = (int) (System.currentTimeMillis() % FALLBACK_QUOTES.length);
-        return FALLBACK_QUOTES[index] + "\n— Stay on Target";
+        return FALLBACK_QUOTES[index] + "\n— Nudge";
     }
 }

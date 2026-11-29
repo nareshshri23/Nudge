@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Stay on Target</string>
+    <string name="app_name">Nudge</string>
     <string name="tab_today">Today</string>
     <string name="tab_goals">Goals</string>
     <string name="tab_dates">Dates</string>
@@ -8,6 +8,9 @@
     <string name="add_item">Add item</string>
     <string name="empty_today">No tasks for today. Add one to get started.</string>
     <string name="empty_goals">No goals yet. Add a goal and track your progress.</string>
+    <string name="goal_type">Goal type</string>
+    <string name="goal_short_term">Short-term</string>
+    <string name="goal_long_term">Long-term</string>
     <string name="empty_dates">No important dates yet. Add one to remember it.</string>
     <string name="empty_notes">No notes yet. Capture a thought now.</string>
     <string name="delete_item">Delete</string>
@@ -22,7 +25,7 @@
     <string name="exact_alarm_permission_message">Android needs Alarms &amp; reminders access to deliver reminders close to the time you choose. You can continue without it, but reminders may be delayed.</string>
     <string name="open_settings">Open settings</string>
     <string name="set_task_reminder">Set a reminder?</string>
-    <string name="set_task_reminder_message">Choose when you want to be nudged about this task.</string>
+    <string name="set_task_reminder_message">Choose any number of days before the task and set the time for each reminder.</string>
     <string name="set_reminder">Set reminder</string>
     <string name="not_now">Not now</string>
     <string name="task_reminder_settings">Task reminder</string>
@@ -32,8 +35,8 @@
     <string name="enable_task_reminder">Notify me</string>
     <string name="choose_future_time">Choose a future date and time.</string>
     <string name="date_reminder_settings">Date reminders</string>
-    <string name="date_reminder_message">Select any reminders you want. Choose a separate time for each alert.</string>
-    <string name="select_future_date_reminder">Select at least one reminder that is still in the future.</string>
+    <string name="date_reminder_message">Choose any number of days before the date and set a separate time for each reminder.</string>
+    <string name="select_future_date_reminder">Add at least one reminder that falls in the future.</string>
     <string name="repeat_annually">Repeat every year</string>
     <string name="goal_reminder_settings">Goal reminder</string>
     <string name="remind_every_day">Remind me every day</string>
@@ -42,6 +45,12 @@
     <string name="remove_reminder">Remove reminder</string>
     <string name="reminders_menu">Reminders</string>
     <string name="task_repeat_label">Repeat task reminder</string>
-    <string name="select_task_reminder">Select at least one reminder time that is still in the future.</string>
+    <string name="select_task_reminder">Add at least one reminder time that is still in the future.</string>
+    <string name="custom_reminder_help">Choose how many days before and the time. Use 0 for the same day; add multiple reminders if you need them.</string>
+    <string name="add_another_reminder">Add another reminder</string>
+    <string name="reminder_row_label">Reminder %1$d</string>
+    <string name="reminder_days_before">Days before</string>
+    <string name="invalid_reminder_days">Enter a number of days from 0 to 3650.</string>
+    <string name="reminder_after_due">A task reminder must be at or before its due time.</string>
     <string name="set_goal_reminder_message">Choose when you want a daily or weekly reminder to work on this goal.</string>
 </resources>

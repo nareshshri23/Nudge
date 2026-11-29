@@ -10,11 +10,11 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.example.nudge.data.AppDatabase;
 import com.example.nudge.data.NoteEntity;
 
@@ -22,7 +22,6 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Executors;
 
 public class NotesFragment extends Fragment {
     private final NoteAdapter adapter = new NoteAdapter();
@@ -55,31 +54,31 @@ public class NotesFragment extends Fragment {
     }
 
     private void showNoteDialog(@Nullable NoteEntity existing) {
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        int padding = (int) (16 * getResources().getDisplayMetrics().density);
-        container.setPadding(padding, padding / 2, padding, 0);
-        EditText title = new EditText(requireContext());
-        title.setHint("Title");
+        android.content.Context context = requireContext();
+        LinearLayout container = EntryDialog.createContent(
+                context, "NOTE", "Save a thought, detail, or idea for later.");
+        EditText title = EntryDialog.addInput(container, context, "Title (optional)");
         title.setSingleLine(true);
-        EditText body = new EditText(requireContext());
-        body.setHint("Write your note...");
+        EditText body = EntryDialog.addInput(container, context, "Write your note...");
         body.setMinLines(3);
+        body.setMaxLines(6);
+        body.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        body.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         if (existing != null) {
             title.setText(existing.title);
             body.setText(existing.body);
         }
-        container.addView(title);
-        container.addView(body);
 
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(context)
                 .setTitle(existing == null ? "Add note" : "Edit note")
                 .setView(container)
                 .setPositiveButton("Save", (dialog, which) -> {
                     String noteTitle = title.getText().toString().trim();
                     String noteBody = body.getText().toString().trim();
                     if (noteTitle.isEmpty() && noteBody.isEmpty()) return;
-                    Executors.newSingleThreadExecutor().execute(() -> {
+                    AppExecutors.executeDatabaseTask(() -> {
                         if (existing == null) {
                             AppDatabase.getInstance(requireContext()).appDao()
                                     .insertNote(new NoteEntity(
@@ -98,10 +97,10 @@ public class NotesFragment extends Fragment {
     }
 
     private void showOptions(NoteEntity note) {
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setItems(new CharSequence[]{"Edit", "Delete"}, (dialog, which) -> {
                     if (which == 0) showNoteDialog(note);
-                    else Executors.newSingleThreadExecutor().execute(() ->
+                    else AppExecutors.executeDatabaseTask(() ->
                             AppDatabase.getInstance(requireContext()).appDao().deleteNote(note));
                 })
                 .show();

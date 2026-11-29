@@ -6,23 +6,24 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.example.nudge.data.AppDatabase;
 import com.example.nudge.data.GoalEntity;
 import com.example.nudge.data.ReminderEntity;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
 
 public class GoalsFragment extends Fragment {
     private final GoalAdapter adapter = new GoalAdapter();
@@ -53,35 +54,113 @@ public class GoalsFragment extends Fragment {
     }
 
     private void showGoalDialog(@Nullable GoalEntity existing) {
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        int padding = (int) (16 * getResources().getDisplayMetrics().density);
-        container.setPadding(padding, padding / 2, padding, 0);
-        EditText title = new EditText(requireContext());
-        title.setHint("Goal");
+        android.content.Context context = requireContext();
+        LinearLayout container = EntryDialog.createContent(
+                context, "GOAL", "Keep your bigger intention visible and track your progress.");
+        EditText title = EntryDialog.addInput(container, context, "What are you working toward?");
+        title.setSingleLine(true);
+
+        TextView typeLabel = new TextView(context);
+        typeLabel.setText(R.string.goal_type);
+        typeLabel.setTextColor(context.getColor(R.color.text_primary));
+        typeLabel.setTextSize(14);
+        LinearLayout.LayoutParams typeLabelParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        typeLabelParams.topMargin = EntryDialog.dp(context, 16);
+        container.addView(typeLabel, typeLabelParams);
+
+        RadioGroup goalType = new RadioGroup(context);
+        goalType.setOrientation(RadioGroup.HORIZONTAL);
+        RadioButton shortTerm = new RadioButton(context);
+        shortTerm.setId(View.generateViewId());
+        shortTerm.setText(R.string.goal_short_term);
+        RadioButton longTerm = new RadioButton(context);
+        longTerm.setId(View.generateViewId());
+        longTerm.setText(R.string.goal_long_term);
+        goalType.addView(shortTerm, new RadioGroup.LayoutParams(
+                0, RadioGroup.LayoutParams.WRAP_CONTENT, 1));
+        goalType.addView(longTerm, new RadioGroup.LayoutParams(
+                0, RadioGroup.LayoutParams.WRAP_CONTENT, 1));
+        EntryDialog.setMutedSurface(goalType, context);
+        int typePadding = EntryDialog.dp(context, 8);
+        goalType.setPadding(typePadding, typePadding / 2, typePadding, typePadding / 2);
+        LinearLayout.LayoutParams goalTypeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        goalTypeParams.topMargin = EntryDialog.dp(context, 8);
+        container.addView(goalType, goalTypeParams);
+
         SeekBar progress = new SeekBar(requireContext());
         progress.setMax(100);
+        TextView progressLabel = new TextView(context);
+        progressLabel.setTextColor(context.getColor(R.color.text_primary));
+        progressLabel.setTextSize(14);
+        progressLabel.setText("Progress");
+        TextView progressValue = new TextView(context);
+        progressValue.setTextColor(context.getColor(R.color.primary));
+        progressValue.setTextSize(14);
+        progressValue.setTypeface(progressValue.getTypeface(), android.graphics.Typeface.BOLD);
+        LinearLayout progressHeader = new LinearLayout(context);
+        progressHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        progressHeader.addView(progressLabel, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        progressHeader.addView(progressValue);
+
+        LinearLayout progressContent = new LinearLayout(context);
+        progressContent.setOrientation(LinearLayout.VERTICAL);
+        int progressPadding = EntryDialog.dp(context, 14);
+        progressContent.setPadding(progressPadding, progressPadding, progressPadding, progressPadding);
+        EntryDialog.setMutedSurface(progressContent, context);
+        progressContent.addView(progressHeader);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        progressParams.topMargin = EntryDialog.dp(context, 18);
+        container.addView(progressContent, progressParams);
+        LinearLayout.LayoutParams seekBarParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        seekBarParams.topMargin = EntryDialog.dp(context, 6);
+        progressContent.addView(progress, seekBarParams);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(
+                context.getColor(R.color.primary)));
+        progress.setThumbTintList(android.content.res.ColorStateList.valueOf(
+                context.getColor(R.color.primary)));
+
+        progress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
+                progressValue.setText(value + "%");
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { }
+        });
+        if (existing != null && GoalEntity.LONG_TERM.equals(existing.goalType)) {
+            longTerm.setChecked(true);
+        } else {
+            shortTerm.setChecked(true);
+        }
         if (existing != null) {
             title.setText(existing.title);
             progress.setProgress(existing.progress);
         }
-        container.addView(title);
-        container.addView(progress);
+        progressValue.setText(progress.getProgress() + "%");
 
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(context)
                 .setTitle(existing == null ? "Add goal" : "Update goal")
                 .setView(container)
                 .setPositiveButton("Save", (dialog, which) -> {
                     String name = title.getText().toString().trim();
                     if (name.isEmpty()) return;
                     int goalProgress = progress.getProgress();
-                    android.content.Context context = requireContext().getApplicationContext();
+                    String selectedGoalType = longTerm.isChecked()
+                            ? GoalEntity.LONG_TERM : GoalEntity.SHORT_TERM;
+                    android.content.Context appContext = requireContext().getApplicationContext();
                     androidx.fragment.app.FragmentActivity activity = getActivity();
-                    Executors.newSingleThreadExecutor().execute(() -> {
+                    AppExecutors.executeDatabaseTask(() -> {
                         if (existing == null) {
-                            AppDatabase database = AppDatabase.getInstance(context);
+                            AppDatabase database = AppDatabase.getInstance(appContext);
                             GoalEntity goal = new GoalEntity(name);
                             goal.progress = goalProgress;
+                            goal.goalType = selectedGoalType;
                             long goalId = database.appDao().insertGoal(goal);
                             GoalEntity saved = database.appDao().getGoal(goalId);
                             if (activity != null) {
@@ -92,7 +171,8 @@ public class GoalsFragment extends Fragment {
                         } else {
                             existing.title = name;
                             existing.progress = goalProgress;
-                            AppDatabase.getInstance(context).appDao().updateGoal(existing);
+                            existing.goalType = selectedGoalType;
+                            AppDatabase.getInstance(appContext).appDao().updateGoal(existing);
                         }
                     });
                 })
@@ -101,7 +181,7 @@ public class GoalsFragment extends Fragment {
     }
 
     private void showOptions(GoalEntity goal) {
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setItems(new CharSequence[]{"Edit", getString(R.string.reminders_menu), "Delete"},
                         (dialog, which) -> {
                     if (which == 0) {
@@ -110,7 +190,7 @@ public class GoalsFragment extends Fragment {
                         ReminderEditor.showGoalReminderDialog(this, goal);
                     } else {
                         android.content.Context context = requireContext().getApplicationContext();
-                        Executors.newSingleThreadExecutor().execute(() -> {
+                        AppExecutors.executeDatabaseTask(() -> {
                             AppDatabase database = AppDatabase.getInstance(context);
                             List<ReminderEntity> reminders = database.appDao()
                                     .getRemindersForItem(ReminderEntity.GOAL, goal.id);
@@ -138,7 +218,9 @@ public class GoalsFragment extends Fragment {
         public void onBindViewHolder(@NonNull Holder holder, int position) {
             GoalEntity goal = items.get(position);
             holder.title.setText(goal.title);
-            holder.subtitle.setText(goal.progress + "% complete");
+            int typeString = GoalEntity.LONG_TERM.equals(goal.goalType)
+                    ? R.string.goal_long_term : R.string.goal_short_term;
+            holder.subtitle.setText(getString(typeString) + " · " + goal.progress + "% complete");
             holder.itemView.setOnClickListener(v -> showGoalDialog(goal));
             holder.itemView.setOnLongClickListener(v -> {
                 showOptions(goal);

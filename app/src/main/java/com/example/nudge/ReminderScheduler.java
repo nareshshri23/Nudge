@@ -15,7 +15,6 @@ import com.example.nudge.data.ReminderEntity;
 
 import java.util.Calendar;
 import java.util.List;
-import java.util.concurrent.Executors;
 
 final class ReminderScheduler {
     static final String CHANNEL_ID = "scheduled_reminders";
@@ -72,7 +71,7 @@ final class ReminderScheduler {
     }
 
     static void cancelForItem(Context context, String itemType, long itemId) {
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.executeDatabaseTask(() -> {
             List<ReminderEntity> reminders = AppDatabase.getInstance(context)
                     .appDao().getRemindersForItem(itemType, itemId);
             for (ReminderEntity reminder : reminders) cancel(context, reminder.id);
@@ -81,7 +80,7 @@ final class ReminderScheduler {
     }
 
     static void rescheduleAll(Context context) {
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.executeDatabaseTask(() -> {
             List<ReminderEntity> reminders = AppDatabase.getInstance(context)
                     .appDao().getAllReminders();
             for (ReminderEntity reminder : reminders) {
@@ -101,23 +100,25 @@ final class ReminderScheduler {
         if (ReminderEntity.YEARLY.equals(reminder.repeatType)) {
             int month = candidate.get(Calendar.MONTH);
             int day = candidate.get(Calendar.DAY_OF_MONTH);
-            candidate.setTimeInMillis(afterMillis);
-            candidate.set(Calendar.MONTH, month);
-            candidate.set(Calendar.DAY_OF_MONTH, 1);
-            candidate.set(Calendar.HOUR_OF_DAY, reminder.hourOfDay);
-            candidate.set(Calendar.MINUTE, reminder.minute);
-            candidate.set(Calendar.SECOND, 0);
-            candidate.set(Calendar.MILLISECOND, 0);
-            candidate.set(Calendar.DAY_OF_MONTH, day);
-            candidate.add(Calendar.DAY_OF_YEAR, -reminder.leadDays);
-            if (candidate.getTimeInMillis() <= afterMillis) {
-                candidate.add(Calendar.YEAR, 1);
-                candidate.set(Calendar.MONTH, month);
-                candidate.set(Calendar.DAY_OF_MONTH, 1);
-                candidate.set(Calendar.DAY_OF_MONTH, day);
+            Calendar current = Calendar.getInstance();
+            current.setTimeInMillis(afterMillis);
+            for (int yearOffset = 0;
+                 yearOffset <= ReminderEntity.MAX_LEAD_DAYS / 365 + 2;
+                 yearOffset++) {
+                candidate.set(
+                        current.get(Calendar.YEAR) + yearOffset,
+                        month,
+                        day,
+                        reminder.hourOfDay,
+                        reminder.minute,
+                        0);
+                candidate.set(Calendar.MILLISECOND, 0);
                 candidate.add(Calendar.DAY_OF_YEAR, -reminder.leadDays);
+                if (candidate.getTimeInMillis() > afterMillis) {
+                    return candidate.getTimeInMillis();
+                }
             }
-            return candidate.getTimeInMillis();
+            throw new IllegalStateException("Could not find a future yearly reminder time.");
         }
 
         if (ReminderEntity.WEEKLY.equals(reminder.repeatType)) {

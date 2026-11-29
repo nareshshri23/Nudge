@@ -18,6 +18,7 @@ public class ReminderEntity {
     public static final String DAILY = "daily";
     public static final String WEEKLY = "weekly";
     public static final String YEARLY = "yearly";
+    public static final int MAX_LEAD_DAYS = 3650;
 
     @PrimaryKey(autoGenerate = true)
     public long id;

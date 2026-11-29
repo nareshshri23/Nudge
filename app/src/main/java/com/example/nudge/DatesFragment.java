@@ -6,17 +6,17 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.example.nudge.data.AppDatabase;
 import com.example.nudge.data.DateEntity;
 import com.example.nudge.data.ReminderEntity;
@@ -26,7 +26,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Executors;
 
 public class DatesFragment extends Fragment {
     private final DateAdapter adapter = new DateAdapter();
@@ -60,23 +59,39 @@ public class DatesFragment extends Fragment {
 
     private void showDateDialog(@Nullable DateEntity existing) {
         android.content.Context context = requireContext();
-        LinearLayout content = new LinearLayout(context);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int padding = (int) (16 * getResources().getDisplayMetrics().density);
-        content.setPadding(padding, padding / 2, padding, 0);
-        EditText name = new EditText(requireContext());
-        name.setHint("Name");
+        LinearLayout content = EntryDialog.createContent(
+                context, "IMPORTANT DATE", "Remember the moments and milestones that matter.");
+        EditText name = EntryDialog.addInput(content, context, "What should we remember?");
+        name.setSingleLine(true);
         if (existing != null) name.setText(existing.title);
-        content.addView(name);
-        CheckBox annual = new CheckBox(context);
+
+        MaterialCheckBox annual = new MaterialCheckBox(context);
         annual.setText(R.string.repeat_annually);
+        annual.setTextColor(context.getColor(R.color.text_primary));
         annual.setChecked(existing != null && existing.annual);
-        content.addView(annual);
+        LinearLayout annualRow = new LinearLayout(context);
+        annualRow.setOrientation(LinearLayout.VERTICAL);
+        int annualPadding = EntryDialog.dp(context, 12);
+        annualRow.setPadding(annualPadding, annualPadding / 2, annualPadding, annualPadding / 2);
+        EntryDialog.setMutedSurface(annualRow, context);
+        annualRow.addView(annual);
+        TextView annualHint = new TextView(context);
+        annualHint.setText("Keep this date on your calendar each year.");
+        annualHint.setTextColor(context.getColor(R.color.text_muted));
+        annualHint.setTextSize(12);
+        LinearLayout.LayoutParams annualHintParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        annualHintParams.leftMargin = EntryDialog.dp(context, 36);
+        annualRow.addView(annualHint, annualHintParams);
+        LinearLayout.LayoutParams annualParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        annualParams.topMargin = EntryDialog.dp(context, 14);
+        content.addView(annualRow, annualParams);
 
         Calendar calendar = Calendar.getInstance();
         if (existing != null) calendar.setTimeInMillis(existing.dateMillis);
 
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(context)
                 .setTitle(existing == null ? "Add date" : "Edit date")
                 .setView(content)
                 .setPositiveButton("Choose date", (dialog, which) -> {
@@ -89,7 +104,7 @@ public class DatesFragment extends Fragment {
                                 Calendar chosen = Calendar.getInstance();
                                 chosen.set(year, month, day, 12, 0, 0);
                                 chosen.set(Calendar.MILLISECOND, 0);
-                                Executors.newSingleThreadExecutor().execute(() -> {
+                                AppExecutors.executeDatabaseTask(() -> {
                                     if (existing == null) {
                                         AppDatabase database = AppDatabase.getInstance(context);
                                         DateEntity newDate = new DateEntity(title, chosen.getTimeInMillis());
@@ -121,7 +136,7 @@ public class DatesFragment extends Fragment {
     }
 
     private void showOptions(DateEntity date) {
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setItems(new CharSequence[]{"Edit", getString(R.string.reminders_menu), "Delete"},
                         (dialog, which) -> {
                     if (which == 0) {
@@ -130,7 +145,7 @@ public class DatesFragment extends Fragment {
                         ReminderEditor.showDateReminderDialog(this, date);
                     } else {
                         android.content.Context context = requireContext().getApplicationContext();
-                        Executors.newSingleThreadExecutor().execute(() -> {
+                        AppExecutors.executeDatabaseTask(() -> {
                             AppDatabase database = AppDatabase.getInstance(context);
                             List<ReminderEntity> reminders = database.appDao()
                                     .getRemindersForItem(ReminderEntity.DATE, date.id);

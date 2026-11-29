@@ -3,15 +3,22 @@ package com.example.nudge;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Context;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.TimePicker;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.Fragment;
 
 import com.example.nudge.data.AppDatabase;
@@ -19,25 +26,17 @@ import com.example.nudge.data.DateEntity;
 import com.example.nudge.data.GoalEntity;
 import com.example.nudge.data.ReminderEntity;
 import com.example.nudge.data.TaskEntity;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Executors;
 
 final class ReminderEditor {
-    private static final int[] TASK_LEAD_DAYS = {10, 2, 1, 0, 0, 0};
-    private static final int[] TASK_LEAD_MINUTES = {0, 0, 0, 0, 60, 10};
-    private static final String[] TASK_LEAD_LABELS = {
-            "10 days before", "2 days before", "1 day before",
-            "At the due time", "1 hour before", "10 minutes before"
-    };
-    private static final int[] DATE_LEADS = {10, 2, 1, 0};
-    private static final String[] DATE_LEAD_LABELS = {
-            "10 days before", "2 days before", "1 day before", "On the date"
-    };
     private static final String[] WEEKDAY_LABELS = {
             "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
     };
@@ -48,7 +47,8 @@ final class ReminderEditor {
     }
 
     static void offerTaskReminder(@NonNull Fragment fragment, @NonNull TaskEntity task) {
-        new androidx.appcompat.app.AlertDialog.Builder(fragment.requireContext())
+        Context context = fragment.requireContext();
+        new AlertDialog.Builder(context)
                 .setTitle(R.string.set_task_reminder)
                 .setMessage(R.string.set_task_reminder_message)
                 .setPositiveButton(R.string.set_reminder, (dialog, which) ->
@@ -58,7 +58,8 @@ final class ReminderEditor {
     }
 
     static void offerDateReminder(@NonNull Fragment fragment, @NonNull DateEntity date) {
-        new androidx.appcompat.app.AlertDialog.Builder(fragment.requireContext())
+        Context context = fragment.requireContext();
+        new AlertDialog.Builder(context)
                 .setTitle(R.string.date_reminder_settings)
                 .setMessage(R.string.date_reminder_message)
                 .setPositiveButton(R.string.set_reminder, (dialog, which) ->
@@ -68,7 +69,8 @@ final class ReminderEditor {
     }
 
     static void offerGoalReminder(@NonNull Fragment fragment, @NonNull GoalEntity goal) {
-        new androidx.appcompat.app.AlertDialog.Builder(fragment.requireContext())
+        Context context = fragment.requireContext();
+        new AlertDialog.Builder(context)
                 .setTitle(R.string.goal_reminder_settings)
                 .setMessage(R.string.set_goal_reminder_message)
                 .setPositiveButton(R.string.set_reminder, (dialog, which) ->
@@ -78,8 +80,17 @@ final class ReminderEditor {
     }
 
     static void showTaskReminderDialog(@NonNull Fragment fragment, @NonNull TaskEntity task) {
+        loadReminderRows(fragment, ReminderEntity.TASK, task.id,
+                reminders -> showTaskReminderDialog(fragment, task, reminders));
+    }
+
+    private static void showTaskReminderDialog(@NonNull Fragment fragment, @NonNull TaskEntity task,
+                                               List<ReminderEntity> savedReminders) {
         Context context = fragment.requireContext();
         LinearLayout content = verticalLayout(context);
+        ScrollView scrollView = new ScrollView(context);
+        scrollView.addView(content, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Calendar due = Calendar.getInstance();
         if (task.dueAtMillis > System.currentTimeMillis()) {
             due.setTimeInMillis(task.dueAtMillis);
@@ -95,7 +106,7 @@ final class ReminderEditor {
                 R.string.task_due_label, DATE_TIME_FORMAT.format(dueAt[0])));
         content.addView(dueLabel);
 
-        Button chooseDate = new Button(context);
+        MaterialButton chooseDate = new MaterialButton(context);
         chooseDate.setText(R.string.choose_date);
         content.addView(chooseDate);
         chooseDate.setOnClickListener(v -> {
@@ -109,7 +120,7 @@ final class ReminderEditor {
                     selected.get(Calendar.DAY_OF_MONTH)).show();
         });
 
-        Button chooseTime = new Button(context);
+        MaterialButton chooseTime = new MaterialButton(context);
         chooseTime.setText(R.string.choose_time);
         content.addView(chooseTime);
         chooseTime.setOnClickListener(v -> {
@@ -125,36 +136,9 @@ final class ReminderEditor {
             }, selected.get(Calendar.HOUR_OF_DAY), selected.get(Calendar.MINUTE), false).show();
         });
 
-        CheckBox[] selected = new CheckBox[TASK_LEAD_LABELS.length];
-        int[][] reminderTimes = new int[TASK_LEAD_LABELS.length][2];
-        for (int i = 0; i < TASK_LEAD_LABELS.length; i++) {
-            reminderTimes[i][0] = 9;
-            reminderTimes[i][1] = 0;
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            selected[i] = new CheckBox(context);
-            selected[i].setText(TASK_LEAD_LABELS[i]);
-            selected[i].setChecked(i == 3);
-            row.addView(selected[i], new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            if (TASK_LEAD_DAYS[i] > 0) {
-                Button reminderTime = new Button(context);
-                reminderTime.setText(formatTime(context, 9, 0));
-                int index = i;
-                reminderTime.setOnClickListener(v -> new TimePickerDialog(
-                        context,
-                        (picker, hour, minute) -> {
-                            reminderTimes[index][0] = hour;
-                            reminderTimes[index][1] = minute;
-                            reminderTime.setText(formatTime(context, hour, minute));
-                        },
-                        reminderTimes[index][0],
-                        reminderTimes[index][1],
-                        false).show());
-                row.addView(reminderTime);
-            }
-            content.addView(row);
-        }
+        List<OffsetReminderRow> reminderRows = new ArrayList<>();
+        addReminderRows(context, content, reminderRows, savedReminders, 0,
+                due.get(Calendar.HOUR_OF_DAY), due.get(Calendar.MINUTE));
 
         TextView repeatLabel = new TextView(context);
         repeatLabel.setText(R.string.task_repeat_label);
@@ -162,43 +146,51 @@ final class ReminderEditor {
         android.widget.Spinner repeat = spinner(context, new String[]{
                 "No repeat", "Every day", "Every week"
         });
+        if (!savedReminders.isEmpty()) {
+            String savedRepeat = savedReminders.get(0).repeatType;
+            repeat.setSelection(ReminderEntity.DAILY.equals(savedRepeat) ? 1
+                    : ReminderEntity.WEEKLY.equals(savedRepeat) ? 2 : 0);
+        }
         content.addView(repeat);
 
-        new androidx.appcompat.app.AlertDialog.Builder(context)
+        new AlertDialog.Builder(context)
                 .setTitle(R.string.task_reminder_settings)
-                .setView(content)
+                .setView(scrollView)
                 .setPositiveButton(R.string.save, (dialog, which) -> {
                     if (dueAt[0] <= System.currentTimeMillis()) {
                         Toast.makeText(context, R.string.choose_future_time, Toast.LENGTH_LONG).show();
                         return;
                     }
-                    int selectedCount = 0;
-                    for (CheckBox checkBox : selected) {
-                        if (checkBox.isChecked()) selectedCount++;
-                    }
-                    if (selectedCount == 0) {
+                    if (reminderRows.isEmpty()) {
                         Toast.makeText(context, R.string.select_task_reminder, Toast.LENGTH_LONG).show();
                         return;
+                    }
+                    List<Integer> leadDays = new ArrayList<>();
+                    for (OffsetReminderRow row : reminderRows) {
+                        int days = readLeadDays(context, row);
+                        if (days < 0) return;
+                        leadDays.add(days);
                     }
                     int repeatPosition = repeat.getSelectedItemPosition();
                     String recurrence = repeatPosition == 1
                             ? ReminderEntity.DAILY
                             : repeatPosition == 2 ? ReminderEntity.WEEKLY : ReminderEntity.ONCE;
                     List<ReminderEntity> reminders = new ArrayList<>();
-                    for (int i = 0; i < selected.length; i++) {
-                        if (!selected[i].isChecked()) continue;
-                        int leadDays = TASK_LEAD_DAYS[i];
-                        int leadMinutes = TASK_LEAD_MINUTES[i];
+                    for (int i = 0; i < reminderRows.size(); i++) {
+                        OffsetReminderRow row = reminderRows.get(i);
+                        int days = leadDays.get(i);
                         Calendar trigger = Calendar.getInstance();
                         trigger.setTimeInMillis(dueAt[0]);
-                        if (leadDays > 0) {
-                            trigger.set(Calendar.HOUR_OF_DAY, reminderTimes[i][0]);
-                            trigger.set(Calendar.MINUTE, reminderTimes[i][1]);
-                            trigger.set(Calendar.SECOND, 0);
-                            trigger.set(Calendar.MILLISECOND, 0);
-                            trigger.add(Calendar.DAY_OF_YEAR, -leadDays);
-                        } else if (leadMinutes > 0) {
-                            trigger.add(Calendar.MINUTE, -leadMinutes);
+                        trigger.set(Calendar.HOUR_OF_DAY, row.hour);
+                        trigger.set(Calendar.MINUTE, row.minute);
+                        trigger.set(Calendar.SECOND, 0);
+                        trigger.set(Calendar.MILLISECOND, 0);
+                        trigger.add(Calendar.DAY_OF_YEAR, -days);
+                        if (ReminderEntity.ONCE.equals(recurrence)
+                                && trigger.getTimeInMillis() > dueAt[0]) {
+                            Toast.makeText(
+                                    context, R.string.reminder_after_due, Toast.LENGTH_LONG).show();
+                            return;
                         }
                         if (ReminderEntity.ONCE.equals(recurrence)
                                 && trigger.getTimeInMillis() <= System.currentTimeMillis()) {
@@ -215,8 +207,8 @@ final class ReminderEditor {
                                 trigger.getTimeInMillis(),
                                 recurrence,
                                 daysMask,
-                                leadDays,
-                                leadMinutes,
+                                days,
+                                0,
                                 alarmTime.get(Calendar.HOUR_OF_DAY),
                                 alarmTime.get(Calendar.MINUTE));
                         if (!ReminderEntity.ONCE.equals(recurrence)) {
@@ -230,7 +222,7 @@ final class ReminderEditor {
                         return;
                     }
                     ReminderScheduler.requestExactAlarmAccess(context);
-                    Executors.newSingleThreadExecutor().execute(() -> {
+                    AppExecutors.executeDatabaseTask(() -> {
                         AppDatabase database = AppDatabase.getInstance(context);
                         List<ReminderEntity> old = database.appDao()
                                 .getRemindersForItem(ReminderEntity.TASK, task.id);
@@ -246,7 +238,7 @@ final class ReminderEditor {
                 })
                 .setNeutralButton(R.string.remove_reminder, (dialog, which) -> {
                     Context appContext = context.getApplicationContext();
-                    Executors.newSingleThreadExecutor().execute(() -> {
+                    AppExecutors.executeDatabaseTask(() -> {
                         AppDatabase database = AppDatabase.getInstance(appContext);
                         List<ReminderEntity> old = database.appDao()
                                 .getRemindersForItem(ReminderEntity.TASK, task.id);
@@ -265,47 +257,184 @@ final class ReminderEditor {
                 R.string.task_due_label, DATE_TIME_FORMAT.format(dueAt)));
     }
 
-    static void showDateReminderDialog(@NonNull Fragment fragment, @NonNull DateEntity date) {
-        Context context = fragment.requireContext();
-        LinearLayout content = verticalLayout(context);
-        CheckBox[] selected = new CheckBox[DATE_LEADS.length];
-        int[][] times = new int[DATE_LEADS.length][2];
-        for (int i = 0; i < DATE_LEADS.length; i++) {
-            times[i][0] = 9;
-            times[i][1] = 0;
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            selected[i] = new CheckBox(context);
-            selected[i].setText(DATE_LEAD_LABELS[i]);
-            row.addView(selected[i], new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            Button time = new Button(context);
-            time.setText(R.string.choose_time);
-            int index = i;
-            time.setOnClickListener(v -> new TimePickerDialog(
-                    context,
-                    (picker, hour, minute) -> {
-                        times[index][0] = hour;
-                        times[index][1] = minute;
-                        time.setText(formatTime(context, hour, minute));
-                    },
-                    times[index][0],
-                    times[index][1],
-                    false).show());
-            row.addView(time);
-            content.addView(row);
+    private static void addReminderRows(Context context, LinearLayout content,
+                                        List<OffsetReminderRow> rows,
+                                        List<ReminderEntity> savedReminders,
+                                        int defaultDays, int defaultHour, int defaultMinute) {
+        TextView help = new TextView(context);
+        help.setText(R.string.custom_reminder_help);
+        help.setTextColor(context.getColor(R.color.text_muted));
+        help.setTextSize(14);
+        content.addView(help);
+
+        LinearLayout rowContainer = new LinearLayout(context);
+        rowContainer.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams rowContainerParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowContainerParams.topMargin = EntryDialog.dp(context, 8);
+        content.addView(rowContainer, rowContainerParams);
+
+        if (savedReminders.isEmpty()) {
+            addOffsetReminderRow(
+                    context, rowContainer, rows, defaultDays, defaultHour, defaultMinute);
+        } else {
+            for (ReminderEntity reminder : savedReminders) {
+                addOffsetReminderRow(context, rowContainer, rows, reminder.leadDays,
+                        reminder.hourOfDay, reminder.minute);
+            }
         }
 
-        new androidx.appcompat.app.AlertDialog.Builder(context)
+        MaterialButton addButton = new MaterialButton(context);
+        addButton.setText(R.string.add_another_reminder);
+        addButton.setAllCaps(false);
+        LinearLayout.LayoutParams addButtonParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        addButtonParams.topMargin = EntryDialog.dp(context, 8);
+        content.addView(addButton, addButtonParams);
+        addButton.setOnClickListener(v ->
+                addOffsetReminderRow(context, rowContainer, rows, 1, 9, 0));
+    }
+
+    private static void addOffsetReminderRow(Context context, LinearLayout container,
+                                             List<OffsetReminderRow> rows, int days,
+                                             int hour, int minute) {
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int padding = EntryDialog.dp(context, 12);
+        card.setPadding(padding, padding, padding, padding);
+        EntryDialog.setMutedSurface(card, context);
+
+        LinearLayout header = new LinearLayout(context);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label = new TextView(context);
+        label.setText(context.getString(R.string.reminder_row_label, rows.size() + 1));
+        label.setTextColor(context.getColor(R.color.text_primary));
+        label.setTextSize(14);
+        label.setTypeface(label.getTypeface(), android.graphics.Typeface.BOLD);
+        header.addView(label, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        OffsetReminderRow reminderRow = new OffsetReminderRow();
+        TextView remove = new TextView(context);
+        remove.setText(R.string.remove_reminder);
+        remove.setTextColor(context.getColor(R.color.risk));
+        remove.setTextSize(12);
+        remove.setGravity(Gravity.CENTER);
+        remove.setPadding(EntryDialog.dp(context, 8), EntryDialog.dp(context, 6),
+                EntryDialog.dp(context, 4), EntryDialog.dp(context, 6));
+        remove.setContentDescription(context.getString(R.string.remove_reminder));
+        header.addView(remove);
+        card.addView(header);
+
+        LinearLayout controls = new LinearLayout(context);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        controlsParams.topMargin = EntryDialog.dp(context, 8);
+        card.addView(controls, controlsParams);
+
+        TextInputLayout daysLayout = new TextInputLayout(context);
+        daysLayout.setHint(R.string.reminder_days_before);
+        daysLayout.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        daysLayout.setBoxCornerRadii(
+                EntryDialog.dp(context, 12), EntryDialog.dp(context, 12),
+                EntryDialog.dp(context, 12), EntryDialog.dp(context, 12));
+        EditText daysInput = new TextInputEditText(context);
+        daysInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        daysInput.setSingleLine(true);
+        daysInput.setText(Integer.toString(days));
+        daysLayout.addView(daysInput, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams daysParams = new LinearLayout.LayoutParams(
+                EntryDialog.dp(context, 112), ViewGroup.LayoutParams.WRAP_CONTENT);
+        controls.addView(daysLayout, daysParams);
+
+        MaterialButton timeButton = new MaterialButton(context);
+        timeButton.setText(formatTime(context, hour, minute));
+        timeButton.setAllCaps(false);
+        LinearLayout.LayoutParams timeParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        timeParams.leftMargin = EntryDialog.dp(context, 8);
+        controls.addView(timeButton, timeParams);
+
+        reminderRow.daysInput = daysInput;
+        reminderRow.hour = hour;
+        reminderRow.minute = minute;
+        timeButton.setOnClickListener(v -> new TimePickerDialog(
+                context,
+                (picker, selectedHour, selectedMinute) -> {
+                    reminderRow.hour = selectedHour;
+                    reminderRow.minute = selectedMinute;
+                    timeButton.setText(formatTime(context, selectedHour, selectedMinute));
+                },
+                reminderRow.hour,
+                reminderRow.minute,
+                false).show());
+        remove.setOnClickListener(v -> {
+            container.removeView(card);
+            rows.remove(reminderRow);
+        });
+
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardParams.bottomMargin = EntryDialog.dp(context, 8);
+        container.addView(card, cardParams);
+        rows.add(reminderRow);
+    }
+
+    private static int readLeadDays(Context context, OffsetReminderRow row) {
+        String value = row.daysInput.getText().toString().trim();
+        try {
+            int days = Integer.parseInt(value);
+            if (days >= 0 && days <= ReminderEntity.MAX_LEAD_DAYS) return days;
+        } catch (NumberFormatException ignored) {
+        }
+        Toast.makeText(context, R.string.invalid_reminder_days, Toast.LENGTH_LONG).show();
+        return -1;
+    }
+
+    private static final class OffsetReminderRow {
+        EditText daysInput;
+        int hour;
+        int minute;
+    }
+
+    static void showDateReminderDialog(@NonNull Fragment fragment, @NonNull DateEntity date) {
+        loadReminderRows(fragment, ReminderEntity.DATE, date.id,
+                reminders -> showDateReminderDialog(fragment, date, reminders));
+    }
+
+    private static void showDateReminderDialog(@NonNull Fragment fragment, @NonNull DateEntity date,
+                                              List<ReminderEntity> savedReminders) {
+        Context context = fragment.requireContext();
+        LinearLayout content = verticalLayout(context);
+        ScrollView scrollView = new ScrollView(context);
+        scrollView.addView(content, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        List<OffsetReminderRow> reminderRows = new ArrayList<>();
+        addReminderRows(context, content, reminderRows, savedReminders, 1, 9, 0);
+
+        new AlertDialog.Builder(context)
                 .setTitle(R.string.date_reminder_settings)
                 .setMessage(R.string.date_reminder_message)
-                .setView(content)
+                .setView(scrollView)
                 .setPositiveButton(R.string.save, (dialog, which) -> {
+                    if (reminderRows.isEmpty()) {
+                        Toast.makeText(context, R.string.select_future_date_reminder, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    List<Integer> leadDays = new ArrayList<>();
+                    for (OffsetReminderRow row : reminderRows) {
+                        int days = readLeadDays(context, row);
+                        if (days < 0) return;
+                        leadDays.add(days);
+                    }
                     List<ReminderEntity> reminders = new ArrayList<>();
-                    for (int i = 0; i < selected.length; i++) {
-                        if (!selected[i].isChecked()) continue;
+                    for (int i = 0; i < reminderRows.size(); i++) {
+                        OffsetReminderRow row = reminderRows.get(i);
+                        int days = leadDays.get(i);
                         long triggerAt = dateTrigger(
-                                date, DATE_LEADS[i], times[i][0], times[i][1]);
+                                date, days, row.hour, row.minute);
                         if (triggerAt <= System.currentTimeMillis()) continue;
                         String recurrence = date.annual
                                 ? ReminderEntity.YEARLY : ReminderEntity.ONCE;
@@ -316,10 +445,10 @@ final class ReminderEditor {
                                 triggerAt,
                                 recurrence,
                                 0,
-                                DATE_LEADS[i],
+                                days,
                                 0,
-                                times[i][0],
-                                times[i][1]));
+                                row.hour,
+                                row.minute));
                     }
                     if (reminders.isEmpty()) {
                         Toast.makeText(context, R.string.select_future_date_reminder, Toast.LENGTH_LONG).show();
@@ -367,14 +496,16 @@ final class ReminderEditor {
         content.addView(everyDay);
 
         boolean[] selectedDays = new boolean[WEEKDAY_LABELS.length];
-        Button chooseDays = new Button(context);
+        MaterialButton chooseDays = new MaterialButton(context);
         chooseDays.setText(R.string.choose_weekdays);
+        chooseDays.setAllCaps(false);
         content.addView(chooseDays);
-        chooseDays.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(context)
+        chooseDays.setOnClickListener(v -> new AlertDialog.Builder(context)
                 .setTitle(R.string.choose_weekdays)
                 .setMultiChoiceItems(WEEKDAY_LABELS, selectedDays,
                         (dialog, which, checked) -> selectedDays[which] = checked)
-                .setPositiveButton(R.string.save, (dialog, which) -> everyDay.setChecked(false))
+                .setPositiveButton(R.string.save, (dialog, which) ->
+                        everyDay.setChecked(false))
                 .setNegativeButton(R.string.cancel, null)
                 .show());
         everyDay.setOnCheckedChangeListener((button, checked) -> {
@@ -383,7 +514,7 @@ final class ReminderEditor {
             }
         });
 
-        new androidx.appcompat.app.AlertDialog.Builder(context)
+        new AlertDialog.Builder(context)
                 .setTitle(R.string.goal_reminder_settings)
                 .setView(content)
                 .setPositiveButton(R.string.save, (dialog, which) -> {
@@ -428,9 +559,27 @@ final class ReminderEditor {
                 .show();
     }
 
+    private static void loadReminderRows(@NonNull Fragment fragment, String itemType, long itemId,
+                                         ReminderRowsListener listener) {
+        Context appContext = fragment.requireContext().getApplicationContext();
+        FragmentActivity activity = fragment.getActivity();
+        if (activity == null) return;
+        AppExecutors.executeDatabaseTask(() -> {
+            List<ReminderEntity> reminders = AppDatabase.getInstance(appContext)
+                    .appDao().getRemindersForItem(itemType, itemId);
+            activity.runOnUiThread(() -> {
+                if (fragment.isAdded()) listener.onLoaded(reminders);
+            });
+        });
+    }
+
+    private interface ReminderRowsListener {
+        void onLoaded(List<ReminderEntity> reminders);
+    }
+
     private static void replaceReminders(Context context, String itemType, long itemId,
                                          List<ReminderEntity> reminders) {
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.executeDatabaseTask(() -> {
             AppDatabase database = AppDatabase.getInstance(context);
             List<ReminderEntity> old = database.appDao().getRemindersForItem(itemType, itemId);
             for (ReminderEntity item : old) ReminderScheduler.cancel(context, item.id);
@@ -444,7 +593,7 @@ final class ReminderEditor {
 
     static void refreshDateReminders(Context context, DateEntity date) {
         Context appContext = context.getApplicationContext();
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.executeDatabaseTask(() -> {
             AppDatabase database = AppDatabase.getInstance(appContext);
             List<ReminderEntity> reminders = database.appDao()
                     .getRemindersForItem(ReminderEntity.DATE, date.id);

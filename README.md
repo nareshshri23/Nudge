@@ -1,13 +1,13 @@
-# Stay on Target
+# Nudge
 
-Stay on Target is a simple Android productivity app for keeping daily tasks, goals, important dates, and notes in one place.
+Nudge is a simple Android productivity app for keeping daily tasks, goals, important dates, and notes in one place.
 
 ## Features
 
 - **Today:** add tasks and mark them complete.
-- **Tasks:** set a due date and time, add multiple alerts, and repeat reminders daily or weekly.
-- **Goals:** track progress from 0% to 100% and schedule daily or weekday reminders.
-- **Dates:** save important dates and set multiple alerts for 10 days, 2 days, 1 day, or the date itself. Dates can repeat yearly.
+- **Tasks:** set a due date and time, add multiple alerts for a custom number of days before, choose a time for each alert, and repeat reminders daily or weekly.
+- **Goals:** organize goals as short-term or long-term, track progress from 0% to 100%, and schedule daily or weekday reminders.
+- **Dates:** save important dates and add multiple alerts for any chosen number of days before, with a separate time for each. Dates can repeat yearly.
 - **Notes:** write and edit notes.
 - Goal reminders include one online motivational quote per day when available, with an offline fallback.
 - Data is stored locally on the device using Room. There is no account or cloud sync.
