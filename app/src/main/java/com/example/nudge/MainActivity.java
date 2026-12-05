@@ -34,12 +34,6 @@ public class MainActivity extends AppCompatActivity {
         requestNotificationPermission();
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        ReminderScheduler.rescheduleAll(getApplicationContext());
-    }
-
     private void requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)

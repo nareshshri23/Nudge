@@ -5,7 +5,7 @@ Nudge is a simple Android productivity app for keeping daily tasks, goals, impor
 ## Features
 
 - **Today:** add tasks and mark them complete.
-- **Tasks:** set a due date and time, add multiple alerts for a custom number of days before, choose a time for each alert, and repeat reminders daily or weekly.
+- **Tasks:** set a due date and time, add multiple alerts for a custom number of days before, choose a time for each alert, repeat reminders daily or weekly, and undo accidental deletions for five seconds.
 - **Goals:** organize goals as short-term or long-term, track progress from 0% to 100%, and schedule daily or weekday reminders.
 - **Dates:** save important dates and add multiple alerts for any chosen number of days before, with a separate time for each. Dates can repeat yearly.
 - **Notes:** write and edit notes.
@@ -20,6 +20,8 @@ Nudge is a simple Android productivity app for keeping daily tasks, goals, impor
 
 The app supports Android 8.0 (API 26) and later.
 Allow notifications when prompted. On Android 12 and later, grant **Alarms & reminders** access if you want reminders delivered as close as possible to their scheduled times; without it, Android may delay them.
+
+If reminders arrive late, check that Nudge notifications are enabled, allow **Alarms & reminders** access, and set the phone's battery usage for Nudge to **Unrestricted** if the phone manufacturer is restricting background alarms.
 
 ## Build and test
 

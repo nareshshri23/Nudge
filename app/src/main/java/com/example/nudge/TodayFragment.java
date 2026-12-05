@@ -19,14 +19,19 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.example.nudge.data.AppDatabase;
 import com.example.nudge.data.ReminderEntity;
 import com.example.nudge.data.TaskEntity;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class TodayFragment extends Fragment {
     private final TaskAdapter adapter = new TaskAdapter();
+    @Nullable
+    private TextView emptyState;
     private final SimpleDateFormat dueDateFormat =
             new SimpleDateFormat("EEE, MMM d · h:mm a", Locale.getDefault());
 
@@ -40,7 +45,7 @@ public class TodayFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         TextView title = view.findViewById(R.id.screen_title);
-        TextView empty = view.findViewById(R.id.empty_state);
+        emptyState = view.findViewById(R.id.empty_state);
         RecyclerView list = view.findViewById(R.id.item_list);
         title.setText(R.string.tab_today);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -49,10 +54,15 @@ public class TodayFragment extends Fragment {
         AppDatabase.getInstance(requireContext()).appDao().getTasks().observe(
                 getViewLifecycleOwner(), tasks -> {
                     adapter.submit(tasks);
-                    empty.setVisibility(tasks.isEmpty() ? View.VISIBLE : View.GONE);
-                    empty.setText(R.string.empty_today);
+                    updateEmptyState();
                 });
         view.findViewById(R.id.add_button).setOnClickListener(v -> showTaskDialog(null));
+    }
+
+    @Override
+    public void onDestroyView() {
+        emptyState = null;
+        super.onDestroyView();
     }
 
     private void showTaskDialog(@Nullable TaskEntity existing) {
@@ -100,27 +110,97 @@ public class TodayFragment extends Fragment {
                     } else if (which == 1) {
                         ReminderEditor.showTaskReminderDialog(this, task);
                     } else {
-                        android.content.Context context = requireContext().getApplicationContext();
-                        AppExecutors.executeDatabaseTask(() -> {
-                            AppDatabase database = AppDatabase.getInstance(context);
-                            List<ReminderEntity> reminders = database.appDao()
-                                    .getRemindersForItem(ReminderEntity.TASK, task.id);
-                            for (ReminderEntity reminder : reminders) {
-                                ReminderScheduler.cancel(context, reminder.id);
-                            }
-                            database.appDao().deleteRemindersForItem(ReminderEntity.TASK, task.id);
-                            database.appDao().deleteTask(task);
-                        });
+                        offerTaskDelete(task);
                     }
                 })
                 .show();
     }
 
+    private void offerTaskDelete(TaskEntity task) {
+        adapter.hide(task.id);
+        android.content.Context appContext = requireContext().getApplicationContext();
+        androidx.fragment.app.FragmentActivity activity = getActivity();
+        Snackbar snackbar = Snackbar.make(
+                        requireView(), R.string.task_deleted, Snackbar.LENGTH_LONG)
+                .setDuration(5000)
+                .setAction(R.string.undo, v -> {
+                    adapter.restore(task.id);
+                    updateEmptyState();
+                });
+        snackbar.addCallback(new Snackbar.Callback() {
+            @Override
+            public void onDismissed(Snackbar transientBottomBar, int event) {
+                if (event != DISMISS_EVENT_ACTION) deleteTask(task, appContext, activity);
+            }
+        });
+        snackbar.show();
+    }
+
+    private void deleteTask(TaskEntity task, android.content.Context appContext,
+                            androidx.fragment.app.FragmentActivity activity) {
+        AppExecutors.executeDatabaseTask(() -> {
+            try {
+                AppDatabase database = AppDatabase.getInstance(appContext);
+                List<ReminderEntity> reminders = database.appDao()
+                        .getRemindersForItem(ReminderEntity.TASK, task.id);
+                for (ReminderEntity reminder : reminders) {
+                    ReminderScheduler.cancel(appContext, reminder.id);
+                }
+                database.appDao().deleteRemindersForItem(ReminderEntity.TASK, task.id);
+                database.appDao().deleteTask(task);
+            } catch (RuntimeException exception) {
+                android.util.Log.e("TodayFragment", "Could not delete task " + task.id, exception);
+                if (activity != null) {
+                    activity.runOnUiThread(() -> {
+                        if (!isAdded()) return;
+                        adapter.restore(task.id);
+                        updateEmptyState();
+                        View view = getView();
+                        if (view != null) {
+                            Snackbar.make(view, R.string.task_delete_failed,
+                                    Snackbar.LENGTH_LONG).show();
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private void updateEmptyState() {
+        if (emptyState == null) return;
+        emptyState.setVisibility(adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+        emptyState.setText(R.string.empty_today);
+    }
+
     private class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.Holder> {
         private List<TaskEntity> items = new ArrayList<>();
+        private final Set<Long> hiddenTaskIds = new HashSet<>();
 
         void submit(List<TaskEntity> tasks) {
+            Set<Long> existingIds = new HashSet<>();
+            for (TaskEntity task : tasks) existingIds.add(task.id);
+            hiddenTaskIds.retainAll(existingIds);
             items = tasks;
+            renderVisibleTasks();
+        }
+
+        void hide(long taskId) {
+            hiddenTaskIds.add(taskId);
+            renderVisibleTasks();
+            updateEmptyState();
+        }
+
+        void restore(long taskId) {
+            hiddenTaskIds.remove(taskId);
+            renderVisibleTasks();
+            updateEmptyState();
+        }
+
+        private void renderVisibleTasks() {
+            visibleItems = new ArrayList<>();
+            for (TaskEntity task : items) {
+                if (!hiddenTaskIds.contains(task.id)) visibleItems.add(task);
+            }
             notifyDataSetChanged();
         }
 
@@ -132,7 +212,7 @@ public class TodayFragment extends Fragment {
 
         @Override
         public void onBindViewHolder(@NonNull Holder holder, int position) {
-            TaskEntity task = items.get(position);
+            TaskEntity task = visibleItems.get(position);
             holder.title.setText(task.title);
             String subtitle = task.completed ? "Completed" : "Not completed";
             if (task.dueAtMillis > 0) {
@@ -153,7 +233,9 @@ public class TodayFragment extends Fragment {
             });
         }
 
-        @Override public int getItemCount() { return items.size(); }
+        @Override public int getItemCount() { return visibleItems.size(); }
+
+        private List<TaskEntity> visibleItems = new ArrayList<>();
 
         class Holder extends RecyclerView.ViewHolder {
             final TextView title, subtitle;

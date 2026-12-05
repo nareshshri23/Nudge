@@ -14,6 +14,9 @@
     <string name="empty_dates">No important dates yet. Add one to remember it.</string>
     <string name="empty_notes">No notes yet. Capture a thought now.</string>
     <string name="delete_item">Delete</string>
+    <string name="undo">Undo</string>
+    <string name="task_deleted">Task deleted</string>
+    <string name="task_delete_failed">Could not delete the task. It has been restored.</string>
     <string name="edit_item">Edit</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>

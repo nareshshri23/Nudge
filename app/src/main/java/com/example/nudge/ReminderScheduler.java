@@ -55,10 +55,19 @@ final class ReminderScheduler {
                     reminder.triggerAtMillis,
                     pendingIntent);
         } else {
-            alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    reminder.triggerAtMillis,
-                    pendingIntent);
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        reminder.triggerAtMillis,
+                        pendingIntent);
+            } catch (SecurityException exception) {
+                Log.e(TAG, "Exact alarm access changed while scheduling; using inexact alarm.",
+                        exception);
+                alarmManager.setAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        reminder.triggerAtMillis,
+                        pendingIntent);
+            }
         }
     }
 
@@ -80,15 +89,24 @@ final class ReminderScheduler {
     }
 
     static void rescheduleAll(Context context) {
+        rescheduleAll(context, null);
+    }
+
+    static void rescheduleAll(Context context, Runnable onComplete) {
         AppExecutors.executeDatabaseTask(() -> {
-            List<ReminderEntity> reminders = AppDatabase.getInstance(context)
-                    .appDao().getAllReminders();
-            for (ReminderEntity reminder : reminders) {
-                if (!ReminderEntity.ONCE.equals(reminder.repeatType)) {
-                    reminder.triggerAtMillis = nextTrigger(reminder, System.currentTimeMillis());
-                    AppDatabase.getInstance(context).appDao().updateReminder(reminder);
+            try {
+                AppDatabase database = AppDatabase.getInstance(context);
+                List<ReminderEntity> reminders = database.appDao().getAllReminders();
+                for (ReminderEntity reminder : reminders) {
+                    if (!ReminderEntity.ONCE.equals(reminder.repeatType)) {
+                        reminder.triggerAtMillis = nextTrigger(
+                                reminder, System.currentTimeMillis());
+                        database.appDao().updateReminder(reminder);
+                    }
+                    schedule(context, reminder);
                 }
-                schedule(context, reminder);
+            } finally {
+                if (onComplete != null) onComplete.run();
             }
         });
     }
